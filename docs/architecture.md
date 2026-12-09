@@ -28,22 +28,28 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 ## Implementation decisions
 
-Record your plan here before editing code.
+Plan recorded before editing code. Work in small, test-driven steps, data tier first, then logic, then presentation. Authentication is out of scope and left as a follow-up challenge.
 
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- Presentation tier decision: Keep the existing components in `frontend/src/components` (`Teams`, `Activities`, `Leaderboard`, `Workouts`) as presentation only, and route all HTTP through the shared client in `frontend/src/api/client.ts` using relative `/api` paths. Each page renders three accessible states: a loading message with `role="status"`, a meaningful empty state, and an error message with `role="alert"`. Implement pages one at a time (Teams, Activities, Leaderboard, Workouts), running the frontend tests after each.
+- Logic tier decision: Keep `routes/api.ts` thin (parse the request, call a service, set the status code). Put validation, scoring, and aggregation in `services/octofitService.ts`. Services throw errors carrying a `status` (400 for bad input, 404 for a missing user, team, or email) so the error handler responds with a deliberate 4xx and never a 500 from a Mongoose cast error.
+- Data tier decision: Make the Mongoose schemas enforce the contract. `User` requires a meaningful name, email, and goal. `Team` requires `name` and `mascot` and has a `members` array of `User` references. `Activity` requires `user`, `team`, `type`, `minutes`, `points`, and `occurredAt`. `Workout` requires `title`, `focus`, `minutes`, and `difficulty`. Seed data in `src/scripts/seed.ts` provides the users, teams, activities, and workouts that the API relies on.
+- Activity tracking approach: `POST /api/activities` accepts `userId`, `teamId`, `type`, and `minutes`. Check ID format with `mongoose.isValidObjectId` and confirm the user and team exist, returning 400 for malformed IDs and 404 for unknown ones. Reject non-positive or non-numeric `minutes` and an empty `type`. Compute `points` from `minutes` and `type` on the server, set `occurredAt` to now, and store `user`, `team`, `type`, and `minutes` as submitted. `GET` lists activities.
+- Team management approach: `POST /api/teams` requires a non-empty `name` (400 otherwise) and keeps the submitted `name` and `mascot`. Members are stored as user references and exposed in the response. `GET /api/teams` lists teams with their members.
+- Leaderboard approach: Aggregate activity `points` per team with a MongoDB aggregation, join the team name, sort by `totalPoints` descending, and assign a 1-based `rank` after sorting. Return `{ teamName, totalPoints, rank }` entries. Teams with no activity score 0.
+- Workout suggestions approach: Look up the user by email (404 if not found) and read their recent activities. Choose a `focus` from the dominant recent activity type, falling back to the user's goal when there is no activity, and return matching workouts first. Every suggestion includes a `reason` that names the activity or goal it is based on.
 
 ## Test plan
 
-Record the commands you run and what each failure means.
+Run the commands from the repository root. Run the narrowest command for the tier being changed, then the build.
 
-- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`
-- API command: `npm run test:api --prefix octofit-tracker/backend`
-- Frontend command: `npm test --prefix octofit-tracker/frontend`
-- Backend build command: `npm run build --prefix octofit-tracker/backend`
-- Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+Baseline before implementation: `test:data` had 4 of 5 failing, `test:api` had 4 of 4 failing, and the frontend suite had 15 of 15 failing. Builds were not run at baseline.
+
+| Command | Purpose | What a failure means |
+| --- | --- | --- |
+| `npm run test:data --prefix octofit-tracker/backend` | Data-tier contract tests | A schema is missing a required field or validation rule. Fix the model before touching the API. |
+| `npm run test:api --prefix octofit-tracker/backend` | API contract tests | A route or service does not meet the API contract: wrong status code, wrong response shape, wrong ordering, or a missing `reason`. A 500 means an unhandled error such as a cast error. |
+| `npm test --prefix octofit-tracker/frontend` | Presentation contract tests | A page is still the "Implementation pending" placeholder, or is missing its loading, empty, or error state, or does not render the API data. |
+| `npm run build --prefix octofit-tracker/backend` | Backend TypeScript build | A type error or import problem in the backend. |
+| `npm run build --prefix octofit-tracker/frontend` | Frontend production build | A type error or import problem in the frontend. |
+
+Order of runs: data tests, then API tests, then frontend tests, then both builds. Do not commit or push until the tier's tests pass, because each push to `build-octofit-app` triggers grading.
