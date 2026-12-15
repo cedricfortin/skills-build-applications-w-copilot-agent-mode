@@ -1,3 +1,4 @@
+import { getJson } from '../api/client.js';
 import { useApiResource } from '../hooks/useApiResource.js';
 
 type Suggestion = { _id?: string; title: string; reason: string };
@@ -6,7 +7,7 @@ type Suggestion = { _id?: string; title: string; reason: string };
 const demoUserEmail = 'mona@example.com';
 
 export default function Workouts() {
-  const state = useApiResource<{ suggestions: Suggestion[] }>(`/api/workouts/suggestions/${encodeURIComponent(demoUserEmail)}`);
+  const state = useApiResource(() => getJson<{ suggestions: Suggestion[] }>(`/api/workouts/suggestions/${encodeURIComponent(demoUserEmail)}`));
 
   return (
     <section>

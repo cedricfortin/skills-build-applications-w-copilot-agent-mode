@@ -1,9 +1,10 @@
+import { getJson } from '../api/client.js';
 import { useApiResource } from '../hooks/useApiResource.js';
 
 type Activity = { _id?: string; type: string; minutes: number; points: number };
 
 export default function Activities() {
-  const state = useApiResource<{ activities: Activity[] }>('/api/activities');
+  const state = useApiResource(() => getJson<{ activities: Activity[] }>('/api/activities'));
 
   return (
     <section>

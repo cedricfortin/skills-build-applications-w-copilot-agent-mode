@@ -1,9 +1,10 @@
+import { getJson } from '../api/client.js';
 import { useApiResource } from '../hooks/useApiResource.js';
 
 type Team = { _id?: string; name: string; mascot?: string; members?: unknown[] };
 
 export default function Teams() {
-  const state = useApiResource<{ teams: Team[] }>('/api/teams');
+  const state = useApiResource(() => getJson<{ teams: Team[] }>('/api/teams'));
 
   return (
     <section>
